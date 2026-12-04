@@ -1,0 +1,163 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedOwner() {
+      return isSignedIn() && request.auth.token.email == 'anugerahuggah3@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedOwner() || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidAdminEntry(data, adminUid) {
+      return data.keys().hasAll(['uid', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'role', 'createdAt'])
+        && isValidId(data.uid)
+        && data.uid == adminUid
+        && data.role is string
+        && data.role in ['owner', 'admin']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidManagerProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'activeCareerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'activeCareerId', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && isValidId(data.activeCareerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCareerSave(data, userId, careerId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'clubId', 'clubName', 'leagueId', 'season',
+          'currentMatchday', 'budgetEuro', 'infiniteEuro', 'ownerFreeTransfers',
+          'ownerVictoryBoost', 'formation', 'mentality', 'stadiumLevel',
+          'trainingLevel', 'academyLevel', 'medicalLevel', 'sponsorLevel',
+          'careerState', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'clubId', 'clubName', 'leagueId', 'season',
+          'currentMatchday', 'budgetEuro', 'infiniteEuro', 'ownerFreeTransfers',
+          'ownerVictoryBoost', 'formation', 'mentality', 'stadiumLevel',
+          'trainingLevel', 'academyLevel', 'medicalLevel', 'sponsorLevel',
+          'careerState', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == careerId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidId(data.clubId)
+        && data.clubName is string && data.clubName.size() >= 2 && data.clubName.size() <= 64
+        && isValidId(data.leagueId)
+        && data.season is number && data.season >= 1 && data.season <= 999
+        && data.currentMatchday is number && data.currentMatchday >= 0 && data.currentMatchday <= 100
+        && data.budgetEuro is number && data.budgetEuro >= 0 && data.budgetEuro <= 999999999999
+        && data.infiniteEuro is bool
+        && data.ownerFreeTransfers is bool
+        && data.ownerVictoryBoost is bool
+        && data.formation is string && data.formation in ['4-3-3', '4-4-2', '3-5-2', '4-2-3-1', '5-3-2']
+        && data.mentality is string && data.mentality in ['defensive', 'balanced', 'attacking', 'gegenpress']
+        && data.stadiumLevel is number && data.stadiumLevel >= 1 && data.stadiumLevel <= 10
+        && data.trainingLevel is number && data.trainingLevel >= 1 && data.trainingLevel <= 10
+        && data.academyLevel is number && data.academyLevel >= 1 && data.academyLevel <= 10
+        && data.medicalLevel is number && data.medicalLevel >= 1 && data.medicalLevel <= 10
+        && data.sponsorLevel is number && data.sponsorLevel >= 1 && data.sponsorLevel <= 10
+        && data.careerState is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (isAdmin() || (
+          data.infiniteEuro == false
+          && data.ownerFreeTransfers == false
+          && data.ownerVictoryBoost == false
+          && data.budgetEuro <= 2000000000
+        ));
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminUid)
+        && isBootstrappedOwner()
+        && adminUid == request.auth.uid
+        && isValidAdminEntry(incoming(), adminUid)
+        && incoming().createdAt == request.time;
+      allow update, delete: if isValidId(adminUid) && isBootstrappedOwner();
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidManagerProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && (isOwner(userId) || isAdmin())
+        && isValidManagerProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'activeCareerId', 'updatedAt']);
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /careers/{careerId} {
+        allow get: if isValidId(userId) && isValidId(careerId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && ((isSignedIn() && resource.data.ownerId == request.auth.uid) || isAdmin());
+        allow create: if isValidId(userId) && isValidId(careerId)
+          && (isOwner(userId) || isAdmin())
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidCareerSave(incoming(), userId, careerId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(careerId)
+          && (isOwner(userId) || isAdmin())
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidCareerSave(incoming(), userId, careerId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'clubId', 'clubName', 'leagueId', 'season', 'currentMatchday',
+              'budgetEuro', 'formation', 'mentality', 'stadiumLevel',
+              'trainingLevel', 'academyLevel', 'medicalLevel', 'sponsorLevel',
+              'careerState', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidId(careerId) && (isOwner(userId) || isAdmin());
+      }
+    }
+  }
+}

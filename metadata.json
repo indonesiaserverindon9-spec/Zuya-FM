@@ -1,0 +1,6 @@
+{
+  "name": "Zuya Football Manager",
+  "description": "Football club management simulation game inspired by Superkickoff with tactical formations, transfers, legends, stadium expansion, live matchdays, and Owner Admin Console.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

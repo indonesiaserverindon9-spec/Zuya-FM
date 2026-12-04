@@ -1,0 +1,193 @@
+{
+  "entities": {
+    "AdminEntry": {
+      "title": "AdminEntry",
+      "description": "Verified Owner/Admin registry entry granting elevated Zuya Football Manager privileges.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "admin"],
+          "maxLength": 16
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "role", "createdAt"]
+    },
+    "ManagerProfile": {
+      "title": "ManagerProfile",
+      "description": "Manager account profile referencing their active career save.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "activeCareerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "activeCareerId", "createdAt", "updatedAt"]
+    },
+    "CareerSave": {
+      "title": "CareerSave",
+      "description": "Persistent Zuya Football Manager club career snapshot including squad, tactics, finances, stadium, league standings, and owner flags.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clubId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clubName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "leagueId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "season": {
+          "type": "number"
+        },
+        "currentMatchday": {
+          "type": "number"
+        },
+        "budgetEuro": {
+          "type": "number"
+        },
+        "infiniteEuro": {
+          "type": "boolean"
+        },
+        "ownerFreeTransfers": {
+          "type": "boolean"
+        },
+        "ownerVictoryBoost": {
+          "type": "boolean"
+        },
+        "formation": {
+          "type": "string",
+          "enum": ["4-3-3", "4-4-2", "3-5-2", "4-2-3-1", "5-3-2"],
+          "maxLength": 16
+        },
+        "mentality": {
+          "type": "string",
+          "enum": ["defensive", "balanced", "attacking", "gegenpress"],
+          "maxLength": 24
+        },
+        "stadiumLevel": {
+          "type": "number"
+        },
+        "trainingLevel": {
+          "type": "number"
+        },
+        "academyLevel": {
+          "type": "number"
+        },
+        "medicalLevel": {
+          "type": "number"
+        },
+        "sponsorLevel": {
+          "type": "number"
+        },
+        "careerState": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "clubId",
+        "clubName",
+        "leagueId",
+        "season",
+        "currentMatchday",
+        "budgetEuro",
+        "infiniteEuro",
+        "ownerFreeTransfers",
+        "ownerVictoryBoost",
+        "formation",
+        "mentality",
+        "stadiumLevel",
+        "trainingLevel",
+        "academyLevel",
+        "medicalLevel",
+        "sponsorLevel",
+        "careerState",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": {
+        "$ref": "#/entities/AdminEntry"
+      },
+      "description": "Verified owner/admin entries controlling Owner Console privileges."
+    },
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/ManagerProfile"
+      },
+      "description": "Private manager profile linking the authenticated user to their active career."
+    },
+    "/users/{userId}/careers/{careerId}": {
+      "schema": {
+        "$ref": "#/entities/CareerSave"
+      },
+      "description": "Career save document owned by the user containing club squad, schedule, standings, facilities, and owner settings."
+    }
+  }
+}
